@@ -59,9 +59,7 @@ async fn main(spawner: Spawner) -> ! {
     esp_alloc::heap_allocator!(#[ram(reclaimed)] size: 64 * 1024);
 
     let timer0 = SystemTimer::new(peripherals.SYSTIMER);
-    let sw_int =
-        esp_hal::interrupt::software::SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
-    esp_rtos::start(timer0.alarm0, sw_int.software_interrupt0);
+    esp_rtos::start(timer0.alarm0, peripherals.FROM_CPU_INTR0);
 
     println!("Embassy initialized");
     app::init_playback();
@@ -94,10 +92,13 @@ async fn main(spawner: Spawner) -> ! {
     let rng = esp_hal::rng::Rng::new();
     let station_config = esp_radio::wifi::Config::Station(
         esp_radio::wifi::sta::StationConfig::default()
-            .with_ssid(SSID)
-            .with_password(PASSWORD.into()),
+            .with_ssid(SSID.try_into().expect("SSID is valid"))
+            .with_authentication(esp_radio::wifi::AuthenticationMethodConfig::Wpa2Personal(
+                PASSWORD.try_into().expect("Wi-Fi password is valid"),
+            )),
     );
-    let (wifi_controller, interfaces) = esp_radio::wifi::new(
+    let wifi_interface = esp_radio::wifi::Interface::station();
+    let wifi_controller = esp_radio::wifi::WifiController::new(
         peripherals.WIFI,
         esp_radio::wifi::ControllerConfig::default().with_initial_config(station_config),
     )
@@ -106,7 +107,7 @@ async fn main(spawner: Spawner) -> ! {
     let net_config = embassy_net::Config::dhcpv4(Default::default());
     let seed = (rng.random() as u64) << 32 | rng.random() as u64;
     let (stack, runner) = embassy_net::new(
-        interfaces.station,
+        wifi_interface,
         net_config,
         mk_static!(StackResources<4>, StackResources::<4>::new()),
         seed,

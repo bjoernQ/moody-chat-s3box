@@ -6,7 +6,6 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
-use embedded_storage::{ReadStorage, Storage};
 use esp_bootloader_esp_idf::partitions::{
     self, DataPartitionSubType, PartitionType, PARTITION_TABLE_MAX_LEN,
 };

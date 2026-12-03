@@ -17,7 +17,6 @@ use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_time::{Duration, Instant, Timer};
 use embedded_io_async::{Read, Write};
-use embedded_tls::SplitConnectionState;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -39,6 +38,8 @@ const LIVE_PATH: &str =
 const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
 /// Ends the conversation when neither side said anything for this long.
 const INACTIVITY_TIMEOUT: Duration = Duration::from_secs(30);
+/// Mic chunks are 100 ms. This many silent ones, after the capture hangover, close the turn.
+const END_OF_SPEECH_CHUNKS: u8 = 5;
 /// Stays below the ~15 minute limit of audio-only Live sessions.
 const MAX_SESSION_DURATION: Duration = Duration::from_secs(14 * 60);
 const MAX_TRANSCRIPT_LEN: usize = 16 * 1024;
@@ -129,8 +130,7 @@ pub async fn run_session(stack: Stack<'_>, memory: &str) -> Result<Outcome, Erro
     let handshake = ws::handshake(&mut tls, GEMINI_HOST, &path).await?;
     println!("Live API connected");
 
-    let mut split_state = SplitConnectionState::default();
-    let (reader, writer) = tls.split_with(&mut split_state);
+    let (reader, writer) = tls.split();
     let mut ws_reader = WsReader::new(reader, handshake.leftover);
     let mut ws_writer = WsWriter::new(writer);
 
@@ -334,14 +334,49 @@ async fn handle_function_call(call: &FunctionCall<'_>, session: &Session) {
 
 async fn writer_loop<W: Write>(ws: &mut WsWriter<W>, session: &Session) -> ExitReason {
     let mut message = String::new();
+    // Server VAD on its own was leaving the turn open (the model greets, then never
+    // replies, and the inactivity timer puts the box back to sleep). Hybrid VAD:
+    // the server detects speech start, and we send `audioStreamEnd` once the gated
+    // mic has been silent. Trailing zero samples are what the server actually scores.
+    let mut heard_user = false;
+    let mut silent_chunks = 0u8;
     loop {
         let result = match select(MIC_CHANNEL.receive(), session.outgoing.receive()).await {
             Either::First(chunk) => {
+                let voiced = chunk.iter().any(|&byte| byte != 0);
                 message.clear();
                 message.push_str(r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":""#);
                 base64::engine::general_purpose::STANDARD.encode_string(&chunk, &mut message);
                 message.push_str(r#""}}}"#);
-                ws.send_text(message.as_bytes()).await
+                let sent = ws.send_text(message.as_bytes()).await;
+                if sent.is_err() {
+                    sent
+                } else if MODEL_SPEAKING.load(Ordering::SeqCst) {
+                    heard_user = false;
+                    silent_chunks = 0;
+                    Ok(())
+                } else if voiced {
+                    if !heard_user {
+                        println!("user speech");
+                    }
+                    heard_user = true;
+                    silent_chunks = 0;
+                    session.last_activity.set(Instant::now());
+                    Ok(())
+                } else if heard_user {
+                    silent_chunks = silent_chunks.saturating_add(1);
+                    if silent_chunks >= END_OF_SPEECH_CHUNKS {
+                        heard_user = false;
+                        silent_chunks = 0;
+                        println!("end of speech, flushing turn");
+                        ws.send_text(br#"{"realtimeInput":{"audioStreamEnd":true}}"#)
+                            .await
+                    } else {
+                        Ok(())
+                    }
+                } else {
+                    Ok(())
+                }
             }
             Either::Second(Outgoing::Text(text)) => ws.send_text(text.as_bytes()).await,
             Either::Second(Outgoing::Pong(payload)) => ws.send_pong(&payload).await,
@@ -425,6 +460,8 @@ fn setup_message(memory: &str) -> Vec<u8> {
             "outputAudioTranscription": {},
             "realtimeInputConfig": {
                 "automaticActivityDetection": {
+                    "startOfSpeechSensitivity": "START_SENSITIVITY_HIGH",
+                    "endOfSpeechSensitivity": "END_SENSITIVITY_HIGH",
                     "prefixPaddingMs": 200,
                     "silenceDurationMs": 700
                 }

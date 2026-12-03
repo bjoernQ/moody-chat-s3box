@@ -10,7 +10,7 @@ use esp_radio::wifi::{Interface, WifiController};
 pub fn spawn(
     spawner: &Spawner,
     wifi_controller: WifiController<'static>,
-    runner: Runner<'static, Interface<'static>>,
+    runner: Runner<'static, Interface>,
 ) {
     spawner.spawn(connection(wifi_controller).unwrap());
     spawner.spawn(net_task(runner).unwrap());
@@ -40,6 +40,6 @@ async fn connection(mut controller: WifiController<'static>) {
 }
 
 #[embassy_executor::task]
-async fn net_task(mut runner: Runner<'static, Interface<'static>>) {
+async fn net_task(mut runner: Runner<'static, Interface>) {
     runner.run().await;
 }

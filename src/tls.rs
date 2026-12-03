@@ -1,7 +1,7 @@
 //! TCP + TLS connection helpers built on embassy-net and [`embedded_tls`].
 //!
 //! The TCP socket is split into independent reader and writer halves so a TLS
-//! connection can itself be split with [`TlsConnection::split_with`] and read
+//! connection can itself be split with [`TlsConnection::split`] and read
 //! and written concurrently (needed for the full-duplex Live API session).
 
 use core::cell::UnsafeCell;
@@ -10,7 +10,9 @@ use alloc::vec::Vec;
 use embassy_net::tcp::{TcpReader, TcpSocket, TcpWriter};
 use embassy_net::{IpAddress, IpEndpoint, Stack};
 use embassy_time::Duration;
-use embedded_tls::{Aes128GcmSha256, NoVerify, TlsConfig, TlsConnection, TlsContext, TlsError};
+use embedded_tls::{
+    Aes128GcmSha256, TlsConfig, TlsConnection, TlsContext, TlsError, UnsecureProvider,
+};
 
 use crate::println;
 
@@ -156,10 +158,14 @@ where
     's: 'b,
     'a: 'b,
 {
-    let config = TlsConfig::<Aes128GcmSha256>::new().with_server_name(host);
+    let config = TlsConfig::new().with_server_name(host);
     let mut tls = TlsConnection::new(socket, record_rx, record_tx);
-    tls.open::<EspRng, NoVerify>(TlsContext::new(&config, &mut EspRng))
-        .await?;
+    // UnsecureProvider skips certificate checks; see the README.
+    tls.open(TlsContext::new(
+        &config,
+        UnsecureProvider::new::<Aes128GcmSha256>(EspRng),
+    ))
+    .await?;
     Ok(tls)
 }
 
