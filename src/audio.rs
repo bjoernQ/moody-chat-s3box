@@ -139,9 +139,7 @@ fn init_es8311(i2c: &mut I2c<'_, esp_hal::Blocking>) {
     es8311.mute(i2c, false).unwrap();
 }
 
-async fn handle_i2s_rx(
-    mut transaction: I2sRxDmaTransfer<'static, esp_hal::Async, DmaRxStreamBuf>,
-) {
+async fn handle_i2s_rx(mut transaction: I2sRxDmaTransfer<'static, esp_hal::Async, DmaRxStreamBuf>) {
     let mut data = [0u8; DMA_CHUNK_BYTES * 8];
     let mut chunk: Vec<u8> = Vec::with_capacity(MIC_CHUNK_BYTES);
     let mut muted_until = Instant::EPOCH;
@@ -253,9 +251,7 @@ async fn restart_rx(
     }
 }
 
-async fn handle_i2s_tx(
-    mut transaction: I2sTxDmaTransfer<'static, esp_hal::Async, DmaTxStreamBuf>,
-) {
+async fn handle_i2s_tx(mut transaction: I2sTxDmaTransfer<'static, esp_hal::Async, DmaTxStreamBuf>) {
     let mut mono = alloc::vec![0i16; TX_BUF_BYTES / 4];
 
     loop {

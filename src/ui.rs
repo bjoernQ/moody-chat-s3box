@@ -290,12 +290,21 @@ fn draw_snooze<D: DrawTarget<Color = Rgb565>>(target: &mut D, millis: u64) {
         let sway = (sin_turns(t * 1.5) * 6.0) as i32;
         let x = DISPLAY_WIDTH as i32 / 2 + 75 + (t * 45.0) as i32 + sway;
         let y = DISPLAY_HEIGHT as i32 / 2 - 15 - (t * 85.0) as i32;
-        let fade = if t < 0.15 { t / 0.15 } else { 1.0 - (t - 0.15) / 0.85 };
+        let fade = if t < 0.15 {
+            t / 0.15
+        } else {
+            1.0 - (t - 0.15) / 0.85
+        };
         draw_z(target, Point::new(x, y), size, scale_color(EYE_COLOR, fade));
     }
 }
 
-fn draw_z<D: DrawTarget<Color = Rgb565>>(target: &mut D, top_left: Point, size: i32, color: Rgb565) {
+fn draw_z<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    top_left: Point,
+    size: i32,
+    color: Rgb565,
+) {
     let style = PrimitiveStyle::with_stroke(color, (size / 8).max(2) as u32);
     let tl = top_left;
     let tr = top_left + Point::new(size, 0);
@@ -318,7 +327,11 @@ fn scale_color(color: Rgb565, factor: f32) -> Rgb565 {
 /// Approximates `sin(2π · turns)` (Bhaskara I), good enough for animations.
 fn sin_turns(turns: f32) -> f32 {
     let t = turns - (turns as i32) as f32;
-    let (x, sign) = if t < 0.5 { (t * 2.0, 1.0) } else { ((t - 0.5) * 2.0, -1.0) };
+    let (x, sign) = if t < 0.5 {
+        (t * 2.0, 1.0)
+    } else {
+        ((t - 0.5) * 2.0, -1.0)
+    };
     let p = x * (1.0 - x);
     sign * 16.0 * p / (5.0 - 4.0 * p)
 }

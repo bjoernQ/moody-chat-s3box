@@ -250,14 +250,24 @@ async fn reader_loop<R: Read>(ws: &mut WsReader<R>, session: &Session) -> ExitRe
                 session.append_transcript(Speaker::Robot, &text);
             }
 
-            for part in content.model_turn.map(|turn| turn.parts).unwrap_or_default() {
+            for part in content
+                .model_turn
+                .map(|turn| turn.parts)
+                .unwrap_or_default()
+            {
                 let Some(blob) = part.inline_data else {
                     continue;
                 };
-                if !blob.mime_type.as_deref().unwrap_or("").starts_with("audio/pcm") {
+                if !blob
+                    .mime_type
+                    .as_deref()
+                    .unwrap_or("")
+                    .starts_with("audio/pcm")
+                {
                     continue;
                 }
-                let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(blob.data.as_bytes())
+                let Ok(bytes) =
+                    base64::engine::general_purpose::STANDARD.decode(blob.data.as_bytes())
                 else {
                     println!("invalid base64 audio");
                     continue;
@@ -345,7 +355,9 @@ async fn writer_loop<W: Write>(ws: &mut WsWriter<W>, session: &Session) -> ExitR
             Either::First(chunk) => {
                 let voiced = chunk.iter().any(|&byte| byte != 0);
                 message.clear();
-                message.push_str(r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":""#);
+                message.push_str(
+                    r#"{"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":""#,
+                );
                 base64::engine::general_purpose::STANDARD.encode_string(&chunk, &mut message);
                 message.push_str(r#""}}}"#);
                 let sent = ws.send_text(message.as_bytes()).await;
@@ -407,7 +419,9 @@ async fn watchdog(session: &Session) -> ExitReason {
         if let Some(since) = session.ending_since.get() {
             let quiet_for = now - session.last_activity.get();
             let since_call = now - since;
-            if (!speaking && since_call > Duration::from_millis(2500) && quiet_for > Duration::from_secs(1))
+            if (!speaking
+                && since_call > Duration::from_millis(2500)
+                && quiet_for > Duration::from_secs(1))
                 || since_call > Duration::from_secs(20)
             {
                 return ExitReason::Goodbye;

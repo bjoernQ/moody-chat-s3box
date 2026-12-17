@@ -64,10 +64,7 @@ pub async fn handshake<T: Read + Write>(
         }
         let len = response.len();
         response.resize(len + READ_CHUNK, 0);
-        let n = io
-            .read(&mut response[len..])
-            .await
-            .map_err(|_| Error::Io)?;
+        let n = io.read(&mut response[len..]).await.map_err(|_| Error::Io)?;
         response.truncate(len + n);
         if n == 0 {
             return Err(Error::Protocol("connection closed during handshake"));
@@ -255,7 +252,8 @@ impl<R: Read> WsReader<R> {
                 }
                 OP_CLOSE => {
                     if len >= 2 {
-                        let code = u16::from_be_bytes([self.pending[start], self.pending[start + 1]]);
+                        let code =
+                            u16::from_be_bytes([self.pending[start], self.pending[start + 1]]);
                         let reason =
                             core::str::from_utf8(&self.pending[start + 2..frame_end]).unwrap_or("");
                         println!("WebSocket closed by server: {code} {reason}");

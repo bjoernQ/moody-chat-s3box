@@ -85,7 +85,7 @@ flowchart LR
 
 ## Prerequisites
 
-1. **Rust ESP toolchain**, installed via [espup](https://github.com/esp-rs/espup). [`rust-toolchain.toml`](rust-toolchain.toml) currently pins `esp-1.97`, because the `esp` toolchain from 2026-11-16 fails to link (`l32r: literal placed after use` in `__pre_init`). If you don't have a toolchain with that name, install one or change the channel.
+1. **Rust ESP toolchain**, installed via [espup](https://github.com/esp-rs/espup). [`rust-toolchain.toml`](rust-toolchain.toml) selects the `esp` channel (rustc 1.100), which the released [esp-hal](https://github.com/esp-rs/esp-hal) crates require.
 2. **espflash**: `cargo install espflash`
 3. A **Google Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey).
 4. A Wi-Fi network the board can join.

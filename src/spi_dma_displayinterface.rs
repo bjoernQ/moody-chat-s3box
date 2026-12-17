@@ -9,8 +9,8 @@ use core::ptr::addr_of_mut;
 
 use esp_hal::{
     dma::{
-        DmaDescriptor, DmaTxBuf,
         aligned::{DmaAlignedMut, InternalMemory},
+        DmaDescriptor, DmaTxBuf,
     },
     gpio::Output,
     spi::master::SpiDmaTransfer,

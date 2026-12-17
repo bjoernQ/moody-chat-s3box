@@ -66,7 +66,9 @@ fn probe(i2c: &mut I2c<'static, esp_hal::Blocking>) -> Option<u8> {
         if found {
             println!(
                 "Touch controller GT{} at {:#04x}",
-                core::str::from_utf8(&id).unwrap_or("?").trim_end_matches('\0'),
+                core::str::from_utf8(&id)
+                    .unwrap_or("?")
+                    .trim_end_matches('\0'),
                 address
             );
         }

@@ -59,7 +59,7 @@ async fn main(spawner: Spawner) -> ! {
     esp_alloc::heap_allocator!(#[ram(reclaimed)] size: 64 * 1024);
 
     let timer0 = SystemTimer::new(peripherals.SYSTIMER);
-    esp_rtos::start(timer0.alarm0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timer0.alarm0);
 
     println!("Embassy initialized");
     app::init_playback();
